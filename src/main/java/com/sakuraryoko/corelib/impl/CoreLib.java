@@ -46,6 +46,7 @@ public class CoreLib implements ModInitializer
     public void onInitialize()
     {
         FabricReference.onInitialize();
+
         if (Reference.DEBUG)
         {
             ModInitManager.getInstance().registerModInitHandler(new TestInit());

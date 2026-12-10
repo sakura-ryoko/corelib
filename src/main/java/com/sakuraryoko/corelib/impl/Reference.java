@@ -21,6 +21,7 @@
 package com.sakuraryoko.corelib.impl;
 
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import org.jetbrains.annotations.ApiStatus;
 
 import net.minecraft.SharedConstants;
@@ -28,30 +29,108 @@ import net.minecraft.SharedConstants;
 @ApiStatus.Internal
 public class Reference
 {
-	public static final Path GAME_DIR = FabricReference.GAME_DIR;
-    public static final Path CONFIG_DIR = FabricReference.CONFIG_DIR;
     public static final String MOD_ID = "core-lib-api";
-	//#if MC >= 12106
-	//$$ public static final String MC_VERSION = SharedConstants.getCurrentVersion().name();
-	//#else
-	public static final String MC_VERSION = SharedConstants.getCurrentVersion().getName();
-	//#endif
+	public static final String MC_VERSION = getMcVersion();
 
 	private static final boolean LOCAL_DEBUG = false;
-	private static final boolean LOCAL_ANSI_COLOR = false;
 	public static final boolean EXPERIMENTAL = false;
 
+	public static boolean RUNNING_IN_IDE = isRunningInIde();
     public static boolean DEBUG = isDebug();
-	public static boolean RUNNING_IN_IDE = FabricReference.RUNNING_IN_IDE;
 	public static boolean ANSI_COLOR = isAnsiColor();
 
-	private static boolean isDebug()
+	public static Path ROOT_DIR = getRootDir();
+	public static Path CONFIG_DIR = getConfigDir();
+
+	/**
+	 * Use jvmArg {@code -Dcore-lib-api.debug.mode=true} or the
+	 * Environment Variable: {@code CORE-LIB-API_DEBUG_MODE=true}
+	 * to enable Debug Mode.
+	 * @return -
+	 */
+	@ApiStatus.Internal
+	private static boolean propertyCheck()
 	{
-		return LOCAL_DEBUG || RUNNING_IN_IDE;
+		final String override = System.getProperty(MOD_ID+".debug.mode");
+		final String envOverride = System.getenv(MOD_ID.toUpperCase()+"_DEBUG_MODE");
+
+		if (override != null) { return Boolean.parseBoolean(override); }
+		if (envOverride != null) { return Boolean.parseBoolean(envOverride); }
+
+		return false;
 	}
 
+	@ApiStatus.Internal
+	private static boolean isDebug()
+	{
+		return (propertyCheck() || LOCAL_DEBUG || EXPERIMENTAL);
+	}
+
+	@ApiStatus.Internal
 	private static boolean isAnsiColor()
 	{
-		return (DEBUG && RUNNING_IN_IDE) || LOCAL_ANSI_COLOR;
+		return (RUNNING_IN_IDE && DEBUG);
+	}
+
+	@ApiStatus.Internal
+	private static String getMcVersion()
+	{
+		String result = FabricReference.getModVersionString("minecraft");
+
+		if (result != null && !result.isEmpty() && !result.equalsIgnoreCase("?"))
+		{
+			return result;
+		}
+
+		//#if MC >= 12106
+		//$$ return SharedConstants.getCurrentVersion().name();
+		//#else
+		return SharedConstants.getCurrentVersion().getName();
+		//#endif
+	}
+
+	@ApiStatus.Internal
+	private static boolean isRunningInIde()
+	{
+		if (Boolean.getBoolean("fabric.development")) { return true; }
+
+		// Try other ways also
+		String sunCmd = System.getProperty("sun.java.command", "").toLowerCase();
+		String classPath = System.getProperty("java.class.path", "").toLowerCase();
+
+		if (System.getProperty("idea.active") != null || classPath.contains("idea_rt.jar") ||
+				sunCmd.contains("net.fabricmc.devlaunchinjector") || sunCmd.contains("com.intellij"))
+		{
+			return true;
+		}
+
+		if (System.getProperty("eclipse.launcher") != null || classPath.contains("eclipse"))
+		{
+			return true;
+		}
+
+		for (StackTraceElement ele : Thread.currentThread().getStackTrace())
+		{
+			String className = ele.getClassName();
+
+			if (className.startsWith("net.fabricmc.devlaunchinjector.") || className.startsWith("com.intellij.rt."))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	@ApiStatus.Internal
+	private static Path getRootDir()
+	{
+		return Paths.get(".").toAbsolutePath().normalize();
+	}
+
+	@ApiStatus.Internal
+	private static Path getConfigDir()
+	{
+		return getRootDir().resolve("config").normalize();
 	}
 }

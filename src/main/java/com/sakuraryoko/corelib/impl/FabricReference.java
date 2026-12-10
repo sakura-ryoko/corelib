@@ -21,19 +21,68 @@
 package com.sakuraryoko.corelib.impl;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.ApiStatus;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 
 @ApiStatus.Internal
 public class FabricReference
 {
+	public static HashMap<String, String> ALL_MOD_VERSIONS = collectAllModIds();
 	protected static final Path GAME_DIR = FabricLoader.getInstance().getGameDir();
 	protected static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir();
-	protected static boolean RUNNING_IN_IDE = false;
 
 	protected static void onInitialize()
 	{
-		RUNNING_IN_IDE = FabricLoader.getInstance().isDevelopmentEnvironment();
+		collectAllModIds();
+
+		if (!Reference.ROOT_DIR.equals(GAME_DIR))
+		{
+			Reference.ROOT_DIR = GAME_DIR;
+		}
+
+		if (!Reference.CONFIG_DIR.equals(CONFIG_DIR))
+		{
+			Reference.CONFIG_DIR = CONFIG_DIR;
+		}
 	}
+
+	private static HashMap<String, String> collectAllModIds()
+	{
+		List<ModContainer> list = new ArrayList<>(FabricLoader.getInstance().getAllMods());
+
+		return list.stream()
+		           .map(ModContainer::getMetadata)
+		           .collect(Collectors.toMap(ModMetadata::getId,
+		                                     meta ->
+				                                     meta.getVersion().getFriendlyString(),
+		                                     (a, b) -> b,
+		                                     HashMap::new)
+		           );
+	}
+
+	public static String getModVersionString(String modId)
+	{
+//		for (ModContainer container : FabricLoader.getInstance().getAllMods())
+//		{
+//			if (container.getMetadata().getId().equals(modId))
+//			{
+//				return container.getMetadata().getVersion().getFriendlyString();
+//			}
+//		}
+
+		if (ALL_MOD_VERSIONS.containsKey(modId))
+		{
+			return ALL_MOD_VERSIONS.get(modId);
+		}
+
+		return "?";
+	}
+
 }
